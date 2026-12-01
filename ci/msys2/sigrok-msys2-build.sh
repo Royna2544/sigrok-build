@@ -24,7 +24,7 @@
 # GLib finds share/ next to bin/, Python finds lib/pythonX.Y next to bin/.
 #
 # Expects: GIT_CLONE, LIBSERIALPORT_REPO, LIBSIGROK_REPO, LIBSIGROK_BRANCH,
-# LIBSIGROKDECODE_REPO, FX2LAFW_BIN_URL, BUILD_TYPE (Release/Debug),
+# LIBSIGROKDECODE_REPO, LIBSIGROKDECODE_BRANCH, FX2LAFW_BIN_URL, BUILD_TYPE (Release/Debug),
 # PV_SRC_DIR (PulseView checkout), DIST_DIR (output directory).
 
 set -e
@@ -56,7 +56,7 @@ build_autotools libserialport
 $GIT_CLONE -b "${LIBSIGROK_BRANCH:-master}" "$LIBSIGROK_REPO" libsigrok
 build_autotools libsigrok --disable-python --disable-ruby --disable-java
 
-$GIT_CLONE "$LIBSIGROKDECODE_REPO" libsigrokdecode
+$GIT_CLONE -b "${LIBSIGROKDECODE_BRANCH:-master}" "$LIBSIGROKDECODE_REPO" libsigrokdecode
 build_autotools libsigrokdecode
 
 mkdir -p pulseview-build

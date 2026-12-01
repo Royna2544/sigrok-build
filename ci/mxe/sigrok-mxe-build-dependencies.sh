@@ -102,7 +102,7 @@ make install $V
 cd ..
 
 # libsigrokdecode
-$GIT_CLONE $LIBSIGROKDECODE_REPO libsigrokdecode
+$GIT_CLONE -b ${LIBSIGROKDECODE_BRANCH:-master} $LIBSIGROKDECODE_REPO libsigrokdecode
 cd libsigrokdecode
 ./autogen.sh
 ./configure $C $L
