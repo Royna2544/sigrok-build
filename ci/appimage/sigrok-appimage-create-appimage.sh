@@ -41,7 +41,8 @@ cp -r "$INSTALL_DIR"/share/sigrok-firmware "$APP_DIR"/usr/share
 
 # Copy extra Python files
 mkdir -p "$APP_DIR"/usr/share/pyshared
-PY_VER=$(python3 -c 'import sys; print("%d.%d" % sys.version_info[:2])')
+# The system Python that libsigrokdecode links to (not setup-python's)
+PY_VER=$(/usr/bin/python3 -c 'import sys; print("%d.%d" % sys.version_info[:2])')
 cp -r /usr/lib/python$PY_VER/* "$APP_DIR"/usr/share/pyshared
 
 # AppImage build dir
