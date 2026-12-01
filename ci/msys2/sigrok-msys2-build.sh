@@ -76,6 +76,7 @@ rm -rf "$DIST_DIR"
 mkdir -p "$DIST_DIR/bin" "$DIST_DIR/share" "$DIST_DIR/lib"
 cp "$PREFIX/bin/pulseview.exe" "$DIST_DIR/bin/"
 cp "$PV_SRC_DIR/COPYING" "$DIST_DIR/"
+cp "$PV_SRC_DIR/icons/pulseview.ico" "$DIST_DIR/"
 
 # Protocol decoders
 cp -r "$PREFIX/share/libsigrokdecode" "$DIST_DIR/share/"

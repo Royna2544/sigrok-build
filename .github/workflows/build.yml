@@ -74,7 +74,7 @@ jobs:
           pacboy: >-
             toolchain:p cmake:p ninja:p pkgconf:p
             glib2:p glibmm:p libzip:p libusb:p libftdi:p hidapi:p nettle:p
-            boost:p python:p qt6-base:p qt6-svg:p qt6-tools:p qt6-translations:p
+            boost:p python:p qt6-base:p qt6-svg:p qt6-tools:p qt6-translations:p nsis:p
 
       - name: Checkout sigrok-build
         run: |
@@ -101,6 +101,13 @@ jobs:
           export DIST_DIR="$PWD/PulseView"
           ./sigrok-build/ci/msys2/sigrok-msys2-build.sh
 
+      - name: Create installer
+        run: |
+          makensis -V3 -DDIST_DIR="$(cygpath -w "$PWD/PulseView")" \
+            -DOUTFILE="$(cygpath -w "$PWD/pulseview-$ARTIFACT_VERSION-x86_64-${{ matrix.build_type.name }}-installer.exe")" \
+            -DVERSION="$ARTIFACT_VERSION-$(git -C pulseview rev-parse --short HEAD)" \
+            sigrok-build/ci/msys2/pulseview.nsi
+
       - name: Create zip
         shell: pwsh
         run: |
@@ -111,7 +118,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: artifact-pulseview-x86_64-${{ matrix.build_type.name }}-windows
-          path: pulseview-*-windows.zip
+          path: |
+            pulseview-*-windows.zip
+            pulseview-*-installer.exe
 
       - name: Add artifact to pull request message
         id: pr_links
