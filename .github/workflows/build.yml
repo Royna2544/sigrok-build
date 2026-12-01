@@ -98,12 +98,12 @@ jobs:
       - name: Build dependencies and PulseView
         run: |
           export PV_SRC_DIR="$PWD/pulseview"
-          export DIST_DIR="$PWD/PulseView"
+          export DIST_DIR="$PWD/dist/PulseView"
           ./sigrok-build/ci/msys2/sigrok-msys2-build.sh
 
       - name: Create installer
         run: |
-          makensis -V3 -DDIST_DIR="$(cygpath -w "$PWD/PulseView")" \
+          makensis -V3 -DDIST_DIR="$(cygpath -w "$PWD/dist/PulseView")" \
             -DOUTFILE="$(cygpath -w "$PWD/pulseview-$ARTIFACT_VERSION-x86_64-${{ matrix.build_type.name }}-installer.exe")" \
             -DVERSION="$ARTIFACT_VERSION-$(git -C pulseview rev-parse --short HEAD)" \
             sigrok-build/ci/msys2/pulseview.nsi
@@ -111,7 +111,7 @@ jobs:
       - name: Create zip
         shell: pwsh
         run: |
-          Compress-Archive -Path PulseView -DestinationPath pulseview-${{ env.ARTIFACT_VERSION }}-x86_64-${{ matrix.build_type.name }}-windows.zip
+          Compress-Archive -Path dist/PulseView -DestinationPath pulseview-${{ env.ARTIFACT_VERSION }}-x86_64-${{ matrix.build_type.name }}-windows.zip
 
       - name: Upload artifact
         id: upload
@@ -306,7 +306,7 @@ jobs:
         uses: jurplel/install-qt-action@v4
         with:
           version: "6.8.3"
-          modules: "qtimageformats"
+          modules: "qtimageformats qtwaylandcompositor"
           cache: true
 
       - name: Use Qt 6 for packaging
@@ -360,7 +360,12 @@ jobs:
         run: |
           cd sigrok-build/ci/appimage
           source sigrok-appimage-init-toolchain.sh
-          ./sigrok-appimage-create-appimage.sh
+          # linuxdeploy downloads the AppImage runtime; retry on network errors
+          for i in 1 2 3; do
+            ./sigrok-appimage-create-appimage.sh && exit 0
+            sleep 30
+          done
+          exit 1
 
       - name: Rename artifact
         run: |

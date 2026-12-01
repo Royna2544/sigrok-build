@@ -25,7 +25,8 @@ cat > "$INSTALL_DIR"/AppRun.sh << EOF
 #! /bin/bash
 
 export PYTHONHOME="\$APPDIR"/usr/share/pyshared
-export PYTHONPATH="\$APPDIR"/usr/share/pyshared
+# lib-dynload holds the compiled stdlib modules (_ctypes, _decimal, ...)
+export PYTHONPATH="\$APPDIR"/usr/share/pyshared:"\$APPDIR"/usr/share/pyshared/lib-dynload
 export SIGROK_FIRMWARE_PATH="\$SIGROK_FIRMWARE_PATH":"\$APPDIR"/usr/share/sigrok-firmware
 export SIGROKDECODE_PATH="\$SIGROKDECODE_PATH":"\$APPDIR"/usr/share/libsigrokdecode/decoders
 
@@ -62,6 +63,10 @@ if [ "$ARTIFACT_BIN_NAME" = "pulseview" ]; then
     wget -c https://github.com/linuxdeploy/linuxdeploy-plugin-qt/releases/download/continuous/linuxdeploy-plugin-qt-$ARCH.AppImage
     chmod +x linuxdeploy-plugin-qt-$ARCH.AppImage
     PLUGINS="--plugin qt"
+    # Native Wayland besides xcb, and offscreen for headless use
+    export EXTRA_PLATFORM_PLUGINS="libqwayland-egl.so;libqwayland-generic.so;libqoffscreen.so"
+    export EXTRA_QT_MODULES="waylandcompositor"
+    export EXTRA_QT_PLUGINS="waylandcompositor"
 fi
 
 export OUTPUT="$ARTIFACT_TITLE-$ARTIFACT_VERSION-$TARGET.AppImage"
