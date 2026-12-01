@@ -125,9 +125,21 @@ xsltproc --stringparam VERSION "${ARTIFACT_VERSION}" -o $CONTENTS_DIR/Info.plist
 	../contrib-macos/Info-${ARTIFACT_BIN_NAME}.xslt ../contrib-macos/Info-${ARTIFACT_BIN_NAME}.plist
 cp ../contrib-macos/${ARTIFACT_BIN_NAME}.icns $CONTENTS_DIR/Resources
 
-hdiutil create "${ARTIFACT_TITLE}-${ARTIFACT_VERSION}-${TARGET}.dmg" \
-	-volname "$ARTIFACT_TITLE $ARTIFACT_VERSION" \
-	-fs HFS+ -srcfolder "$ARTIFACT_TITLE.app"
+# hdiutil sometimes fails with "Resource busy" on GitHub runners
+# (https://github.com/actions/runner-images/issues/7522); retry.
+for attempt in 1 2 3 4 5; do
+	if hdiutil create "${ARTIFACT_TITLE}-${ARTIFACT_VERSION}-${TARGET}.dmg" \
+		-volname "$ARTIFACT_TITLE $ARTIFACT_VERSION" \
+		-fs HFS+ -srcfolder "$ARTIFACT_TITLE.app"; then
+		break
+	fi
+	if [ $attempt -eq 5 ]; then
+		echo "hdiutil create failed $attempt times"
+		exit 1
+	fi
+	rm -f "${ARTIFACT_TITLE}-${ARTIFACT_VERSION}-${TARGET}.dmg"
+	sleep $((attempt * 10))
+done
 
 # Move DMG to parent directory, so it is accessible without knowing $DMG_BUILD_DIR
 mv "${ARTIFACT_TITLE}-${ARTIFACT_VERSION}-${TARGET}.dmg" ..
