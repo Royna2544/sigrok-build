@@ -1,7 +1,6 @@
 name: Build sigrok artifacts
 
 on:
-  push:
   workflow_dispatch:
   workflow_call:
 
@@ -15,9 +14,9 @@ env:
   # Git URL for the libserialport dependency
   LIBSERIALPORT_REPO: "git://sigrok.org/libserialport"
   # Git URL for the libsigrok dependency
-  LIBSIGROK_REPO: "git://sigrok.org/libsigrok"
+  LIBSIGROK_REPO: "https://github.com/Royna2544/libsigrok.git"
   # Git branch for the libsigrok dependency
-  LIBSIGROK_BRANCH: "master"
+  LIBSIGROK_BRANCH: "responsive-acquisition"
   # Git URL for the libsigrokdecode dependency
   LIBSIGROKDECODE_REPO: "git://sigrok.org/libsigrokdecode"
   # Git URL for the sigrok-firmware dependency
@@ -73,7 +72,7 @@ jobs:
       - name: Checkout sigrok-build
         # Cannot use actions/checkout because it always checks out the calling actions' repo, not the one specified
         run: |
-          git clone https://github.com/sigrokproject/sigrok-build.git
+          git clone https://github.com/Royna2544/sigrok-build.git
 
       - name: Build dependencies
         run: |
@@ -85,8 +84,7 @@ jobs:
         # Check out default PV repository unless we're processing a pull request
         uses: actions/checkout@v4
         with:
-          # TODO: Clone from sigrok.org
-          repository: sigrokproject/pulseview
+          repository: ${{ github.repository }}
           path: pulseview
 
       - name: Checkout PulseView from PR
@@ -181,7 +179,7 @@ jobs:
       - name: Checkout sigrok-build
         # Cannot use actions/checkout because it always checks out the calling actions' repo, not the one specified
         run: |
-          git clone https://github.com/sigrokproject/sigrok-build.git
+          git clone https://github.com/Royna2544/sigrok-build.git
 
       - name: Build dependencies
         run: |
@@ -310,7 +308,7 @@ jobs:
       - name: Checkout sigrok-build
         # Cannot use actions/checkout because it always checks out the calling actions' repo, not the one specified
         run: |
-          git clone https://github.com/sigrokproject/sigrok-build.git
+          git clone https://github.com/Royna2544/sigrok-build.git
 
       - name: Build dependencies
         run: |
@@ -322,8 +320,7 @@ jobs:
         # Check out default PV repository unless we're processing a pull request
         uses: actions/checkout@v4
         with:
-          # TODO: Clone from sigrok.org
-          repository: sigrokproject/pulseview
+          repository: ${{ github.repository }}
           path: pulseview
 
       - name: Checkout PulseView from PR
@@ -438,7 +435,7 @@ jobs:
       - name: Checkout sigrok-build
         # Cannot use actions/checkout because it always checks out the calling actions' repo, not the one specified
         run: |
-          git clone https://github.com/sigrokproject/sigrok-build.git
+          git clone https://github.com/Royna2544/sigrok-build.git
 
       - name: Build dependencies
         run: |
@@ -548,7 +545,7 @@ jobs:
       - name: Checkout sigrok-build
         # Cannot use actions/checkout because it always checks out the calling actions' repo, not the one specified
         run: |
-          git clone https://github.com/sigrokproject/sigrok-build.git
+          git clone https://github.com/Royna2544/sigrok-build.git
 
       - name: Build dependencies
         run: |
@@ -560,8 +557,7 @@ jobs:
         # Check out default PV repository unless we're processing a pull request
         uses: actions/checkout@v4
         with:
-          # TODO: Clone from sigrok.org
-          repository: sigrokproject/pulseview
+          repository: ${{ github.repository }}
           path: pulseview
 
       - name: Checkout PulseView from PR
@@ -616,7 +612,7 @@ jobs:
       ((endsWith(github.repository, 'pulseview')) ||
       (endsWith(github.repository, 'sigrok-build')))
 
-    runs-on: macos-13
+    runs-on: macos-15-intel
 
 # Note: For now, we only supply debug builds
 #    strategy:
@@ -656,7 +652,7 @@ jobs:
       - name: Checkout sigrok-build
         # Cannot use actions/checkout because it always checks out the calling actions' repo, not the one specified
         run: |
-          git clone https://github.com/sigrokproject/sigrok-build.git
+          git clone https://github.com/Royna2544/sigrok-build.git
 
       - name: Build dependencies
         run: |
@@ -668,8 +664,7 @@ jobs:
         # Check out default PV repository unless we're processing a pull request
         uses: actions/checkout@v4
         with:
-          # TODO: Clone from sigrok.org
-          repository: sigrokproject/pulseview
+          repository: ${{ github.repository }}
           path: pulseview
 
       - name: Checkout PulseView from PR
@@ -754,7 +749,7 @@ jobs:
       - name: Checkout sigrok-build
         # Cannot use actions/checkout because it always checks out the calling actions' repo, not the one specified
         run: |
-          git clone https://github.com/sigrokproject/sigrok-build.git
+          git clone https://github.com/Royna2544/sigrok-build.git
 
       - name: Build dependencies
         run: |
@@ -817,7 +812,7 @@ jobs:
       ((endsWith(github.repository, 'sigrok-cli')) ||
       (endsWith(github.repository, 'sigrok-build')))
 
-    runs-on: macos-13
+    runs-on: macos-15-intel
 
     env:
       TARGET: "x86"
@@ -846,7 +841,7 @@ jobs:
       - name: Checkout sigrok-build
         # Cannot use actions/checkout because it always checks out the calling actions' repo, not the one specified
         run: |
-          git clone https://github.com/sigrokproject/sigrok-build.git
+          git clone https://github.com/Royna2544/sigrok-build.git
 
       - name: Build dependencies
         run: |
@@ -905,10 +900,11 @@ jobs:
   continuous_release_pulseview:
     name: Create continuous PulseView release and add artifacts to it
 
+    # Publish whatever platforms built, also if one of them failed
     if: |
-      (endsWith(github.repository, 'pulseview') || endsWith(github.repository, 'sigrok-build')) &&
-      ((github.event_name == 'push' && github.ref == 'refs/heads/master') ||
-      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master'))
+      !cancelled() && endsWith(github.repository, 'pulseview') &&
+      github.event_name != 'pull_request' &&
+      (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/responsive-acquisition')
 
     runs-on: ubuntu-latest
 
@@ -924,9 +920,33 @@ jobs:
         uses: actions/download-artifact@v4
       - name: Inspect directory after downloading artifacts
         run: ls -alFR
+      - name: Describe the build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sr=$(git ls-remote "$LIBSIGROK_REPO" "refs/heads/$LIBSIGROK_BRANCH" | cut -c1-12)
+          {
+            echo "Built $(date -u '+%Y-%m-%d %H:%M UTC') by ${{ github.event_name }}."
+            echo
+            echo "- PulseView: ${{ github.repository }}@${GITHUB_SHA::12} (${GITHUB_REF#refs/heads/})"
+            echo "- libsigrok: $LIBSIGROK_REPO@$sr ($LIBSIGROK_BRANCH)"
+            echo
+            echo "Platforms that failed to build are missing from the assets."
+            echo
+            echo "<!-- pulseview=$GITHUB_SHA libsigrok=$sr -->"
+          } > release-notes.md
+          cat release-notes.md
+      - name: Remove the previous continuous release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release delete continuous --cleanup-tag --yes -R "${{ github.repository }}" || true
       - name: Create release
-        uses: softprops/action-gh-release@v1
+        uses: softprops/action-gh-release@v2
         with:
+          name: Continuous build (${{ github.ref_name }})
+          body_path: release-notes.md
+          prerelease: true
+          target_commitish: ${{ github.sha }}
           files: |
             artifact-pulseview-i686-debug-mxe/pulseview-*
             artifact-pulseview-i686-release-mxe/pulseview-*
@@ -939,7 +959,7 @@ jobs:
           tag_name: continuous
           generate_release_notes: false
           draft: false
-          fail_on_unmatched_files: true
+          fail_on_unmatched_files: false
 
 
   continuous_release_sigrok-cli:
@@ -965,7 +985,7 @@ jobs:
       - name: Inspect directory after downloading artifacts
         run: ls -alFR
       - name: Create release
-        uses: softprops/action-gh-release@v1
+        uses: softprops/action-gh-release@v2
         with:
           files: |
             artifact-sigrok-cli-i686-mxe/sigrok-cli-*
