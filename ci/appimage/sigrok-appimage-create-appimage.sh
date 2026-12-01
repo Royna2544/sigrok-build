@@ -41,7 +41,8 @@ cp -r "$INSTALL_DIR"/share/sigrok-firmware "$APP_DIR"/usr/share
 
 # Copy extra Python files
 mkdir -p "$APP_DIR"/usr/share/pyshared
-cp -r /usr/lib/python3.8/* "$APP_DIR"/usr/share/pyshared
+PY_VER=$(python3 -c 'import sys; print("%d.%d" % sys.version_info[:2])')
+cp -r /usr/lib/python$PY_VER/* "$APP_DIR"/usr/share/pyshared
 
 # AppImage build dir
 mkdir -p appimage-build

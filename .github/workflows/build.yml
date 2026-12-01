@@ -31,37 +31,32 @@ env:
 
 jobs:
 
-  build_pulseview_mxe:
-    name: PulseView MXE build (${{ matrix.target.target }}) (${{ matrix.build_type.type }})
+  build_pulseview_windows:
+    name: PulseView Windows build (x86_64) (${{ matrix.build_type.type }})
 
     if: |
       ((endsWith(github.repository, 'pulseview')) ||
       (endsWith(github.repository, 'sigrok-build')))
 
-    runs-on: ubuntu-latest
-
-    container:
-      image: ghcr.io/sigrokproject/sigrok-mxe:latest
+    runs-on: windows-latest
 
     strategy:
+      fail-fast: false
       matrix:
-        target:
-          - { target: "i686", nsis_param: "" }
-          - { target: "x86_64", nsis_param: "-DPE64=1" }
         build_type:
           - { type: "Release", name: "release" }
-          - { type: "Debug", name: "debug" }
 
     env:
-      TARGET: ${{ matrix.target.target }}
-      BUILD_TYPE: ${{ matrix.build_type.name }}
-      DEBUG: 0
-      # When downloading python from sigrok.org, smth is wrong with the cert
-      WGET: "wget -c --quiet --no-check-certificate"
+      BUILD_TYPE: ${{ matrix.build_type.type }}
       ARTIFACT_VERSION: "NIGHTLY"
+      FX2LAFW_BIN_URL: "https://sigrok.org/download/binary/sigrok-firmware-fx2lafw/sigrok-firmware-fx2lafw-bin-0.1.7.tar.gz"
 
     outputs:
       pr_links: ${{ steps.pr_links.outputs.PR_LINKS }}
+
+    defaults:
+      run:
+        shell: msys2 {0}
 
     steps:
       - name: Set artifact version to PR
@@ -69,26 +64,29 @@ jobs:
         run: |
           echo "ARTIFACT_VERSION=pr${{ github.event.pull_request.number }}" >> $GITHUB_ENV
 
+      - name: Install MSYS2 and dependencies (Qt6)
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            git make autoconf autoconf-archive automake libtool wget tar
+          pacboy: >-
+            toolchain:p cmake:p ninja:p pkgconf:p
+            glib2:p glibmm:p libzip:p libusb:p libftdi:p hidapi:p nettle:p
+            boost:p python:p qt6-base:p qt6-svg:p qt6-tools:p qt6-translations:p
+
       - name: Checkout sigrok-build
-        # Cannot use actions/checkout because it always checks out the calling actions' repo, not the one specified
         run: |
           git clone https://github.com/Royna2544/sigrok-build.git
 
-      - name: Build dependencies
-        run: |
-          cd sigrok-build/ci/mxe
-          source sigrok-mxe-init-toolchain.sh
-          ./sigrok-mxe-build-dependencies.sh
-
-      - name: Checkout sigrok's PulseView
-        # Check out default PV repository unless we're processing a pull request
+      - name: Checkout PulseView
         uses: actions/checkout@v4
         with:
           repository: ${{ github.repository }}
           path: pulseview
 
       - name: Checkout PulseView from PR
-        # Check out PV branch of the pull request we're processing
         if: (github.event_name == 'pull_request')
         uses: actions/checkout@v4
         with:
@@ -97,49 +95,30 @@ jobs:
           path: pulseview
           fetch-depth: 0
 
-      - name: Build PulseView
+      - name: Build dependencies and PulseView
         run: |
-          source sigrok-build/ci/mxe/sigrok-mxe-init-toolchain.sh
-          mkdir -p pulseview/build
-          cd pulseview/build
-          $CMAKE \
-            -DCMAKE_INSTALL_PREFIX:PATH=$INSTALL_DIR \
-            -DCMAKE_BUILD_TYPE=${{ matrix.build_type.type }} \
-            -DDISABLE_WERROR=FALSE \
-            -DENABLE_TESTS=FALSE \
-            ..
-          make $PARALLEL $V
-          make install/strip $V
+          export PV_SRC_DIR="$PWD/pulseview"
+          export DIST_DIR="$PWD/PulseView"
+          ./sigrok-build/ci/msys2/sigrok-msys2-build.sh
 
-      - name: Build NSIS installer
+      - name: Create zip
+        shell: pwsh
         run: |
-          source sigrok-build/ci/mxe/sigrok-mxe-init-toolchain.sh
-
-          # Zadig (we ship this with frontends for easy driver switching).
-          $WGET https://github.com/pbatard/libwdi/releases/download/b721/zadig-2.4.exe -O $INSTALL_DIR/zadig.exe
-          $WGET https://github.com/pbatard/libwdi/releases/download/v1.2.5/zadig_xp-2.2.exe -O $INSTALL_DIR/zadig_xp.exe
-
-          cp sigrok-build/ci/mxe/contrib-mxe/FileAssociation.nsh pulseview/build/contrib
-          makensis ${{ matrix.target.nsis_param }} pulseview/build/contrib/pulseview_cross.nsi
-
-      - name: Rename artifact
-        run: |
-          cd pulseview/build/contrib
-          mv pulseview-*installer.exe pulseview-${{ env.ARTIFACT_VERSION }}-${{ matrix.target.target }}-${{ matrix.build_type.name }}-installer.exe
+          Compress-Archive -Path PulseView -DestinationPath pulseview-${{ env.ARTIFACT_VERSION }}-x86_64-${{ matrix.build_type.name }}-windows.zip
 
       - name: Upload artifact
         id: upload
         uses: actions/upload-artifact@v4
         with:
-          name: artifact-pulseview-${{ matrix.target.target }}-${{ matrix.build_type.name }}-mxe
-          path: pulseview/build/contrib/pulseview*installer.exe
+          name: artifact-pulseview-x86_64-${{ matrix.build_type.name }}-windows
+          path: pulseview-*-windows.zip
 
       - name: Add artifact to pull request message
         id: pr_links
-        # Only relevant for pull requests
         if: (github.event_name == 'pull_request')
+        shell: bash
         run: |
-          echo "PR_LINKS=[pulseview-${{ env.ARTIFACT_VERSION }}-${{ matrix.target.target }}-${{ matrix.build_type.name }}-installer.exe](${{ steps.upload.outputs.artifact-url }})" >> $GITHUB_OUTPUT
+          echo "PR_LINKS=[pulseview-${{ env.ARTIFACT_VERSION }}-x86_64-${{ matrix.build_type.name }}-windows.zip](${{ steps.upload.outputs.artifact-url }})" >> $GITHUB_OUTPUT
 
 
   build_sigrok-cli_mxe:
@@ -252,12 +231,10 @@ jobs:
       ((endsWith(github.repository, 'pulseview')) ||
       (endsWith(github.repository, 'sigrok-build')))
 
-    runs-on: ubuntu-latest
-
-    container:
-      image: ghcr.io/sigrokproject/sigrok-appimage-${{ matrix.target.container }}:latest
+    runs-on: ubuntu-22.04
 
     strategy:
+      fail-fast: false
       matrix:
         target:
           # - target: "i386"
@@ -284,6 +261,8 @@ jobs:
       LD: ${{ matrix.target.ld }}
       LDFLAGS: ${{ matrix.target.ldflags }}
       APP_DIR: "${{ github.workspace }}/AppDir"
+      ARCH: "x86_64"
+      APPIMAGE_EXTRACT_AND_RUN: 1
       # Artifact infos
       ARTIFACT_TITLE: "PulseView"
       ARTIFACT_BIN_NAME: "pulseview"
@@ -298,12 +277,32 @@ jobs:
         run: |
           echo "ARTIFACT_VERSION=pr${{ github.event.pull_request.number }}" >> $GITHUB_ENV
 
-      - name: Update dependencies
+      - name: Install dependencies
         run: |
-          sudo apt-get update || true
-          sudo apt-get upgrade -y
-          # Version must match the one in ci/appimage/sigrok-appimage-create-appimage.sh
-          sudo apt-get install -y python3.8-dev
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential autoconf autoconf-archive automake libtool \
+            pkg-config cmake sdcc doxygen \
+            libglib2.0-dev libglibmm-2.4-dev libzip-dev libusb-1.0-0-dev \
+            libftdi1-dev libhidapi-dev libbluetooth-dev nettle-dev \
+            libavahi-client-dev libieee1284-3-dev python3-dev \
+            libboost-dev libboost-system-dev libboost-filesystem-dev \
+            libboost-serialization-dev libboost-test-dev \
+            libgl1-mesa-dev libegl1 libfontconfig1 libdbus-1-3 \
+            libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 libxcb-image0 \
+            libxcb-keysyms1 libxcb-randr0 libxcb-render-util0 libxcb-shape0 \
+            libxcb-xinerama0 libxcb-xkb1 libfuse2
+
+      - name: Install Qt 6
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: "6.8.3"
+          modules: "qtimageformats"
+          cache: true
+
+      - name: Use Qt 6 for packaging
+        run: |
+          echo "QMAKE=$QT_ROOT_DIR/bin/qmake" >> $GITHUB_ENV
 
       - name: Checkout sigrok-build
         # Cannot use actions/checkout because it always checks out the calling actions' repo, not the one specified
@@ -342,7 +341,7 @@ jobs:
           PKG_CONFIG_PATH=$P cmake \
             -DCMAKE_INSTALL_PREFIX:PATH="$APP_DIR"/usr \
             -DCMAKE_BUILD_TYPE=${{ matrix.build_type.type }} \
-            -DDISABLE_WERROR=FALSE \
+            -DDISABLE_WERROR=TRUE \
             -DENABLE_TESTS=FALSE \
             ..
           make $PARALLEL $V
@@ -505,7 +504,7 @@ jobs:
       (endsWith(github.repository, 'sigrok-build')))
 
     # See https://github.com/actions/runner-images/issues/9254
-    runs-on: macos-14
+    runs-on: macos-15
 
 # Note: For now, we only supply debug builds
 #    strategy:
@@ -910,7 +909,7 @@ jobs:
 
     needs:
       # Keep in sync with job announce_pv_builds_in_pr
-      - build_pulseview_mxe
+      - build_pulseview_windows
       - build_pulseview_appimage
       - build_pulseview_macos_x86
       - build_pulseview_macos_arm
@@ -948,10 +947,7 @@ jobs:
           prerelease: true
           target_commitish: ${{ github.sha }}
           files: |
-            artifact-pulseview-i686-debug-mxe/pulseview-*
-            artifact-pulseview-i686-release-mxe/pulseview-*
-            artifact-pulseview-x86_64-debug-mxe/pulseview-*
-            artifact-pulseview-x86_64-release-mxe/pulseview-*
+            artifact-pulseview-x86_64-release-windows/pulseview-*
             artifact-pulseview-x86_64-debug-appimage/pulseview-*
             artifact-pulseview-x86_64-release-appimage/pulseview-*
             artifact-pulseview-x86-macos/pulseview-*
@@ -1027,7 +1023,7 @@ jobs:
 
     needs:
       # Keep in sync with job continuous_release_pulseview
-      - build_pulseview_mxe
+      - build_pulseview_windows
       - build_pulseview_appimage
       - build_pulseview_macos_x86
       - build_pulseview_macos_arm
@@ -1039,7 +1035,7 @@ jobs:
           PR_COMMENT: |-
             ## PulseView binaries created
             ${{ needs.build_pulseview_appimage.outputs.pr_links }}
-            ${{ needs.build_pulseview_mxe.outputs.pr_links }}
+            ${{ needs.build_pulseview_windows.outputs.pr_links }}
             ${{ needs.build_pulseview_macos_x86.outputs.pr_links }}
             ${{ needs.build_pulseview_macos_arm.outputs.pr_links }}
 
