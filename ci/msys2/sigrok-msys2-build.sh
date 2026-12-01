@@ -105,23 +105,38 @@ rm -rf "$PY_DIR"/{test,idlelib,tkinter,turtledemo,ensurepip,site-packages,config
 find "$PY_DIR" -name __pycache__ -prune -exec rm -rf {} +
 
 # DLLs from the MSYS2 prefix and our prefix, for the executable, the Qt
-# plugins and the Python extension modules
+# plugins and the Python extension modules. ldd only resolves DLLs on PATH,
+# so our prefix (libsigrok, libsigrokdecode, ...) must be on it.
 copy_dlls() {
 	local f dll
 	for f in "$@"; do
-		ldd "$f" | awk '{print $3}' | while read -r dll; do
-			case "$dll" in
-			"$MINGW_PREFIX"/bin/*|"$PREFIX"/bin/*)
-				[ -f "$DIST_DIR/bin/$(basename "$dll")" ] ||
-					cp "$dll" "$DIST_DIR/bin/"
-				;;
-			esac
-		done
+		PATH="$PREFIX/bin:$PATH" ldd "$f" | awk '$2 == "=>" {print $3}' |
+			while read -r dll; do
+				case "$dll" in
+				"$MINGW_PREFIX"/bin/*|"$PREFIX"/bin/*)
+					[ -f "$DIST_DIR/bin/$(basename "$dll")" ] ||
+						cp "$dll" "$DIST_DIR/bin/"
+					;;
+				esac
+			done
 	done
 }
 copy_dlls "$DIST_DIR/bin/pulseview.exe" \
 	$(find "$DIST_DIR/bin" -mindepth 2 -name '*.dll') \
 	$(find "$PY_DIR" -name '*.pyd')
+
+# Check that the package is complete: resolve with only the package and
+# Windows on PATH, as on a user's machine.
+missing=$(for f in "$DIST_DIR/bin/pulseview.exe" $(find "$DIST_DIR/bin" -name '*.dll'); do
+	PATH="$DIST_DIR/bin:/c/Windows/System32:/c/Windows" /usr/bin/ldd "$f" |
+		grep -i 'not found' | sed "s|^|$(basename "$f"): |"
+done | sort -u)
+if [ -n "$missing" ]; then
+	echo "Missing DLLs in the package:"
+	echo "$missing"
+	exit 1
+fi
+echo "Package DLLs: $(ls "$DIST_DIR/bin"/*.dll | wc -l)"
 
 # Zadig, to install the WinUSB driver for USB devices
 wget -q -O "$DIST_DIR/bin/zadig.exe" \
