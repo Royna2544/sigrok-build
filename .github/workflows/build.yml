@@ -133,7 +133,7 @@ jobs:
         if: (github.event_name == 'pull_request')
         shell: bash
         run: |
-          echo "PR_LINKS=[pulseview-${{ env.ARTIFACT_VERSION }}-x86_64-${{ matrix.build_type.name }}-windows.zip](${{ steps.upload.outputs.artifact-url }})" >> $GITHUB_OUTPUT
+          echo "PR_LINKS=[pulseview-${{ env.ARTIFACT_VERSION }}-x86_64-${{ matrix.build_type.name }}-installer.exe](${{ steps.upload.outputs.artifact-url }})" >> $GITHUB_OUTPUT
 
 
   build_sigrok-cli_mxe:
