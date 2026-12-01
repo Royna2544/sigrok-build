@@ -115,14 +115,18 @@ jobs:
         run: |
           Compress-Archive -Path dist/PulseView -DestinationPath pulseview-${{ env.ARTIFACT_VERSION }}-x86_64-${{ matrix.build_type.name }}-windows.zip
 
-      - name: Upload artifact
+      - name: Upload installer artifact
         id: upload
         uses: actions/upload-artifact@v4
         with:
-          name: artifact-pulseview-x86_64-${{ matrix.build_type.name }}-windows
-          path: |
-            pulseview-*-windows.zip
-            pulseview-*-installer.exe
+          name: artifact-pulseview-x86_64-${{ matrix.build_type.name }}-windows-installer
+          path: pulseview-*-installer.exe
+
+      - name: Upload portable artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: artifact-pulseview-x86_64-${{ matrix.build_type.name }}-windows-portable
+          path: pulseview-*-windows.zip
 
       - name: Add artifact to pull request message
         id: pr_links
@@ -965,7 +969,8 @@ jobs:
           prerelease: true
           target_commitish: ${{ github.sha }}
           files: |
-            artifact-pulseview-x86_64-release-windows/pulseview-*
+            artifact-pulseview-x86_64-release-windows-installer/pulseview-*
+            artifact-pulseview-x86_64-release-windows-portable/pulseview-*
             artifact-pulseview-x86_64-debug-appimage/pulseview-*
             artifact-pulseview-x86_64-release-appimage/pulseview-*
             artifact-pulseview-x86-macos/pulseview-*
