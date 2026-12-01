@@ -107,7 +107,8 @@ jobs:
         run: |
           makensis -V3 -DDIST_DIR="$(cygpath -w "$PWD/dist/PulseView")" \
             -DOUTFILE="$(cygpath -w "$PWD/pulseview-$ARTIFACT_VERSION-x86_64-${{ matrix.build_type.name }}-installer.exe")" \
-            -DVERSION="$ARTIFACT_VERSION-$(git -C pulseview rev-parse --short HEAD)" \
+            -DVERSION="0.5.0.${{ github.run_number }}" \
+            -DCOMMENT="$ARTIFACT_VERSION build ${{ github.run_number }}, PulseView $(git -C pulseview rev-parse --short HEAD)" \
             sigrok-build/ci/msys2/pulseview.nsi
 
       - name: Create zip

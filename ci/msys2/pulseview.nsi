@@ -16,18 +16,34 @@
 ;;
 
 ; Installer for the portable directory made by sigrok-msys2-build.sh.
-; makensis -DDIST_DIR=<dir> -DOUTFILE=<installer.exe> -DVERSION=<version> pulseview.nsi
+; makensis -DDIST_DIR=<dir> -DOUTFILE=<installer.exe> -DVERSION=<a.b.c.d> -DCOMMENT=<text> pulseview.nsi
+;
+; This build has its own identity (uninstall key, name, publisher, folders),
+; so that it does not replace or get replaced by the official sigrok
+; installer, and package managers such as winget do not take it for their
+; Sigrok.PulseView package.
 
 Unicode true
 !include "MUI2.nsh"
 !include "x64.nsh"
 
-!define REGKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\PulseView"
+!define APPNAME "PulseView (Royna2544 fork)"
+!define PUBLISHER "Royna2544"
+!define REGKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\PulseView-Royna2544"
+!define SETTINGSKEY "Software\Royna2544\PulseView"
+!define SMDIR "$SMPROGRAMS\PulseView (Royna2544 fork)"
 
-Name "PulseView"
+Name "${APPNAME}"
 OutFile "${OUTFILE}"
-InstallDir "$PROGRAMFILES64\sigrok\PulseView"
-InstallDirRegKey HKLM "Software\sigrok\PulseView" "InstallDir"
+InstallDir "$PROGRAMFILES64\PulseView-Royna2544"
+InstallDirRegKey HKLM "${SETTINGSKEY}" "InstallDir"
+VIProductVersion "${VERSION}"
+VIAddVersionKey "ProductName" "${APPNAME}"
+VIAddVersionKey "CompanyName" "${PUBLISHER}"
+VIAddVersionKey "FileVersion" "${VERSION}"
+VIAddVersionKey "ProductVersion" "${VERSION}"
+VIAddVersionKey "FileDescription" "${APPNAME} installer"
+VIAddVersionKey "LegalCopyright" "GPL-3.0-or-later"
 RequestExecutionLevel admin
 SetCompressor /SOLID lzma
 
@@ -70,22 +86,25 @@ Section "PulseView" SecMain
 	File /r "${DIST_DIR}\*.*"
 
 	WriteUninstaller "$INSTDIR\Uninstall.exe"
-	WriteRegStr HKLM "Software\sigrok\PulseView" "InstallDir" "$INSTDIR"
-	WriteRegStr HKLM "${REGKEY}" "DisplayName" "PulseView"
+	WriteRegStr HKLM "${SETTINGSKEY}" "InstallDir" "$INSTDIR"
+	WriteRegStr HKLM "${REGKEY}" "DisplayName" "${APPNAME}"
 	WriteRegStr HKLM "${REGKEY}" "DisplayVersion" "${VERSION}"
-	WriteRegStr HKLM "${REGKEY}" "Publisher" "sigrok (Royna2544 build)"
+	WriteRegStr HKLM "${REGKEY}" "Publisher" "${PUBLISHER}"
+	WriteRegStr HKLM "${REGKEY}" "Comments" "${COMMENT}"
+	WriteRegStr HKLM "${REGKEY}" "URLInfoAbout" "https://github.com/Royna2544/pulseview"
+	WriteRegStr HKLM "${REGKEY}" "InstallLocation" "$INSTDIR"
 	WriteRegStr HKLM "${REGKEY}" "DisplayIcon" "$INSTDIR\bin\pulseview.exe"
 	WriteRegStr HKLM "${REGKEY}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
 	WriteRegDWORD HKLM "${REGKEY}" "NoModify" 1
 	WriteRegDWORD HKLM "${REGKEY}" "NoRepair" 1
 
 	SetShellVarContext all
-	CreateDirectory "$SMPROGRAMS\sigrok"
-	CreateShortCut "$SMPROGRAMS\sigrok\PulseView.lnk" "$INSTDIR\bin\pulseview.exe"
-	CreateShortCut "$SMPROGRAMS\sigrok\PulseView (Debug log).lnk" "$INSTDIR\bin\pulseview.exe" "-l 5"
+	CreateDirectory "${SMDIR}"
+	CreateShortCut "${SMDIR}\PulseView.lnk" "$INSTDIR\bin\pulseview.exe"
+	CreateShortCut "${SMDIR}\PulseView (Debug log).lnk" "$INSTDIR\bin\pulseview.exe" "-l 5"
 	IfFileExists "$INSTDIR\bin\zadig.exe" 0 +2
-		CreateShortCut "$SMPROGRAMS\sigrok\Zadig (USB driver setup).lnk" "$INSTDIR\bin\zadig.exe"
-	CreateShortCut "$SMPROGRAMS\sigrok\Uninstall PulseView.lnk" "$INSTDIR\Uninstall.exe"
+		CreateShortCut "${SMDIR}\Zadig (USB driver setup).lnk" "$INSTDIR\bin\zadig.exe"
+	CreateShortCut "${SMDIR}\Uninstall PulseView.lnk" "$INSTDIR\Uninstall.exe"
 SectionEnd
 
 Section "Uninstall"
@@ -96,16 +115,15 @@ Section "Uninstall"
 	Delete "$INSTDIR\pulseview.ico"
 	Delete "$INSTDIR\Uninstall.exe"
 	RMDir "$INSTDIR"
-	RMDir "$INSTDIR\.."
 
 	SetShellVarContext all
-	Delete "$SMPROGRAMS\sigrok\PulseView.lnk"
-	Delete "$SMPROGRAMS\sigrok\PulseView (Debug log).lnk"
-	Delete "$SMPROGRAMS\sigrok\Zadig (USB driver setup).lnk"
-	Delete "$SMPROGRAMS\sigrok\Uninstall PulseView.lnk"
-	RMDir "$SMPROGRAMS\sigrok"
+	Delete "${SMDIR}\PulseView.lnk"
+	Delete "${SMDIR}\PulseView (Debug log).lnk"
+	Delete "${SMDIR}\Zadig (USB driver setup).lnk"
+	Delete "${SMDIR}\Uninstall PulseView.lnk"
+	RMDir "${SMDIR}"
 
 	DeleteRegKey HKLM "${REGKEY}"
-	DeleteRegKey HKLM "Software\sigrok\PulseView"
-	DeleteRegKey /ifempty HKLM "Software\sigrok"
+	DeleteRegKey HKLM "${SETTINGSKEY}"
+	DeleteRegKey /ifempty HKLM "Software\Royna2544"
 SectionEnd
